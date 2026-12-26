@@ -21,6 +21,7 @@ import {
   adminPaymentRoutes,
   paymentRoutes,
 } from "./modules/payments/payment.routes.js";
+import { wishlistRoutes } from "./modules/wishlist/wishlist.routes.js";
 import {
   errorHandler,
   notFoundHandler,
@@ -77,6 +78,7 @@ async function startServer(): Promise<void> {
   app.use("/api/v1/admin/orders", adminOrderRoutes);
   app.use("/api/v1/payments", paymentRoutes);
   app.use("/api/v1/admin/payments", adminPaymentRoutes);
+  app.use("/api/v1/wishlist", wishlistRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
