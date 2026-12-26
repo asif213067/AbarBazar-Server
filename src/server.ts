@@ -1,22 +1,73 @@
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
+import { toNodeHandler } from "better-auth/node";
+import type { Server } from "node:http";
+import { env } from "./config/env.js";
+import { disconnectDatabase } from "./config/db.js";
+import { initAuth } from "./lib/auth.js";
 
-dotenv.config();
+async function startServer(): Promise<void> {
+  const auth = await initAuth();
 
-const app = express();
-const PORT = process.env.PORT || 5000;
+  const app = express();
 
-app.use(cors());
-app.use(express.json());
+  app.use(
+    cors({
+      origin: env.CLIENT_URL,
+      credentials: true,
+    })
+  );
 
-app.get("/", (_req, res) => {
-  res.json({
-    success: true,
-    message: "AbarBazar API Server is running!",
+  app.all("/api/auth/{*any}", toNodeHandler(auth));
+
+  app.use(express.json());
+
+  app.get("/", (_req, res) => {
+    res.json({
+      success: true,
+      message: "AbarBazar API Server is running!",
+    });
   });
-});
 
-app.listen(PORT, () => {
-  console.log(`AbarBazar server running on http://localhost:${PORT}`);
+  const server: Server = app.listen(env.PORT, () => {
+    console.log(`AbarBazar server running on http://localhost:${env.PORT}`);
+  });
+
+  let isShuttingDown = false;
+
+  const shutdown = (signal: NodeJS.Signals): void => {
+    if (isShuttingDown) {
+      return;
+    }
+
+    isShuttingDown = true;
+    console.log(`Received ${signal}. Shutting down gracefully...`);
+
+    server.close(async (closeError) => {
+      if (closeError) {
+        console.error("Error closing HTTP server:", closeError);
+      }
+
+      try {
+        await disconnectDatabase();
+        process.exit(closeError ? 1 : 0);
+      } catch (dbError) {
+        console.error("Error disconnecting from MongoDB:", dbError);
+        process.exit(1);
+      }
+    });
+  };
+
+  process.once("SIGINT", () => shutdown("SIGINT"));
+  process.once("SIGTERM", () => shutdown("SIGTERM"));
+}
+
+startServer().catch(async (error: unknown) => {
+  console.error("Failed to start AbarBazar server:", error);
+  try {
+    await disconnectDatabase();
+  } catch {
+    // Ignore disconnect errors during failed startup cleanup.
+  }
+  process.exit(1);
 });
