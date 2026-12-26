@@ -1,0 +1,32 @@
+import dotenv from "dotenv";
+import { z } from "zod";
+
+dotenv.config();
+
+const envSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "production", "test"])
+    .default("development"),
+  PORT: z.coerce.number().int().positive().default(5000),
+  CLIENT_URL: z.url(),
+  BETTER_AUTH_URL: z.url(),
+  BETTER_AUTH_SECRET: z.string().min(1),
+  MONGODB_CLIENT: z.string().min(1),
+  MONGODB_NAME: z.string().min(1),
+  GOOGLE_CLIENT_ID: z.string().min(1),
+  GOOGLE_CLIENT_SECRET: z.string().min(1),
+});
+
+const parsedEnv = envSchema.safeParse(process.env);
+
+if (!parsedEnv.success) {
+  const invalidKeys = parsedEnv.error.issues
+    .map((issue) => issue.path.join("."))
+    .filter((key, index, list) => key.length > 0 && list.indexOf(key) === index);
+
+  throw new Error(
+    `Missing or invalid environment variables: ${invalidKeys.join(", ")}`
+  );
+}
+
+export const env = parsedEnv.data;
