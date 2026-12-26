@@ -5,6 +5,11 @@ import type { Server } from "node:http";
 import { env } from "./config/env.js";
 import { disconnectDatabase } from "./config/db.js";
 import { initAuth } from "./lib/auth.js";
+import { userRoutes } from "./modules/users/user.routes.js";
+import {
+  errorHandler,
+  notFoundHandler,
+} from "./middlewares/error.middleware.js";
 
 async function startServer(): Promise<void> {
   const auth = await initAuth();
@@ -28,6 +33,11 @@ async function startServer(): Promise<void> {
       message: "AbarBazar API Server is running!",
     });
   });
+
+  app.use("/api/v1/users", userRoutes);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
   const server: Server = app.listen(env.PORT, () => {
     console.log(`AbarBazar server running on http://localhost:${env.PORT}`);

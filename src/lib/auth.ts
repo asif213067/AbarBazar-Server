@@ -19,6 +19,52 @@ function createAuth() {
     emailAndPassword: {
       enabled: true,
     },
+    user: {
+      additionalFields: {
+        role: {
+          type: "string",
+          required: false,
+          defaultValue: "user",
+          input: false,
+        },
+        sellerStatus: {
+          type: "string",
+          required: false,
+          input: false,
+        },
+        isBanned: {
+          type: "boolean",
+          required: false,
+          defaultValue: false,
+          input: false,
+        },
+        profileImage: {
+          type: "string",
+          required: false,
+          input: true,
+        },
+        phone: {
+          type: "string",
+          required: false,
+          input: true,
+        },
+        address: {
+          type: "string",
+          required: false,
+          input: true,
+        },
+        businessName: {
+          type: "string",
+          required: false,
+          input: false,
+        },
+        businessDescription: {
+          type: "string",
+          required: false,
+          input: false,
+        },
+      },
+    },
     socialProviders: {
       google: {
         clientId: env.GOOGLE_CLIENT_ID,
