@@ -5,6 +5,7 @@ import {
   requireAdmin,
 } from "../../middlewares/role.middleware.js";
 import { validateRequest } from "../../middlewares/validation.middleware.js";
+import { createRateLimiter } from "../../middlewares/rateLimit.middleware.js";
 import {
   getAdminPaymentsHandler,
   getMyPaymentsHandler,
@@ -26,8 +27,15 @@ import {
 
 const router = Router();
 
+const paymentInitRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  message: "Too many payment initiation attempts. Please try again later.",
+});
+
 router.post(
   "/sslcommerz/initiate",
+  paymentInitRateLimiter,
   requireAuth,
   requireActiveAccount,
   validateRequest({ body: initiatePaymentSchema }),
@@ -41,6 +49,7 @@ router.post("/sslcommerz/ipn", sslCommerzIpnHandler);
 
 router.post(
   "/stripe/checkout",
+  paymentInitRateLimiter,
   requireAuth,
   requireActiveAccount,
   validateRequest({ body: initiatePaymentSchema }),

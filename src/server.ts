@@ -25,11 +25,16 @@ import {
   errorHandler,
   notFoundHandler,
 } from "./middlewares/error.middleware.js";
+import { createRateLimiter } from "./middlewares/rateLimit.middleware.js";
 
 async function startServer(): Promise<void> {
   const auth = await initAuth();
 
   const app = express();
+
+  if (env.NODE_ENV === "production") {
+    app.set("trust proxy", 1);
+  }
 
   app.use(
     cors({
@@ -38,7 +43,13 @@ async function startServer(): Promise<void> {
     })
   );
 
-  app.all("/api/auth/{*any}", toNodeHandler(auth));
+  const authRateLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 100,
+    message: "Too many authentication requests. Please try again later.",
+  });
+
+  app.all("/api/auth/{*any}", authRateLimiter, toNodeHandler(auth));
 
   // Stripe webhook requires the raw request body for HMAC signature verification.
   app.use(

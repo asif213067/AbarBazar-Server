@@ -74,6 +74,7 @@ async function getPayableOrderForBuyer(orderId: string, buyerId: string) {
 export async function markPaymentPaidAndConfirmOrder(params: {
   paymentId: Types.ObjectId;
   verifiedAmount: number;
+  verifiedCurrency: string;
   gatewayTransactionId: string | null;
   gatewayResponse: Record<string, unknown>;
 }): Promise<{ payment: PaymentDTO; alreadyProcessed: boolean }> {
@@ -84,6 +85,30 @@ export async function markPaymentPaidAndConfirmOrder(params: {
 
   if (existing.status === "paid" || existing.status === "refunded") {
     return { payment: toPaymentDTO(existing), alreadyProcessed: true };
+  }
+
+  const normalizedVerifiedCurrency = params.verifiedCurrency.trim().toUpperCase();
+  const normalizedExpectedCurrency = existing.currency.trim().toUpperCase();
+
+  if (normalizedVerifiedCurrency !== normalizedExpectedCurrency) {
+    await Payment.updateOne(
+      { _id: existing._id, status: "pending" },
+      {
+        $set: {
+          status: "failed",
+          gatewayResponse: {
+            ...params.gatewayResponse,
+            failureReason: "currency_mismatch",
+            verifiedCurrency: normalizedVerifiedCurrency,
+            expectedCurrency: normalizedExpectedCurrency,
+          },
+        },
+      }
+    );
+    throw new AppError(
+      400,
+      "Verified payment currency does not match the order currency"
+    );
   }
 
   if (Math.abs(params.verifiedAmount - existing.amount) > 0.01) {
@@ -274,6 +299,7 @@ export async function processSslCommerzVerifiedCallback(
   return markPaymentPaidAndConfirmOrder({
     paymentId: payment._id,
     verifiedAmount: verified.amount,
+    verifiedCurrency: verified.currency,
     gatewayTransactionId: verified.bankTranId ?? verified.valId,
     gatewayResponse: {
       status: verified.status,
@@ -410,6 +436,7 @@ export async function processStripeWebhook(
     await markPaymentPaidAndConfirmOrder({
       paymentId: payment._id,
       verifiedAmount,
+      verifiedCurrency: obj.currency ?? "",
       gatewayTransactionId: obj.payment_intent ?? obj.id ?? null,
       gatewayResponse: {
         eventId: event.id,
