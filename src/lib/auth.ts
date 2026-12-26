@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import { jwt } from "better-auth/plugins";
 import { env } from "../config/env.js";
 import { connectDatabase, getDb, getMongoClient } from "../config/db.js";
 
@@ -71,6 +72,19 @@ function createAuth() {
         clientSecret: env.GOOGLE_CLIENT_SECRET,
       },
     },
+    plugins: [
+      jwt({
+        jwt: {
+          issuer: env.BETTER_AUTH_URL,
+          audience: env.BETTER_AUTH_URL,
+          expirationTime: "1h",
+          definePayload: ({ user }) => ({
+            email: user.email,
+            role: typeof user.role === "string" ? user.role : "user",
+          }),
+        },
+      }),
+    ],
     advanced: {
       useSecureCookies: isProduction,
       defaultCookieAttributes: {
