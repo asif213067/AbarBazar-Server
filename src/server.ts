@@ -9,6 +9,10 @@ import { userRoutes } from "./modules/users/user.routes.js";
 import { sellerRoutes } from "./modules/sellers/seller.routes.js";
 import { categoryRoutes } from "./modules/categories/category.routes.js";
 import {
+  adminListingRoutes,
+  listingRoutes,
+} from "./modules/listings/listing.routes.js";
+import {
   errorHandler,
   notFoundHandler,
 } from "./middlewares/error.middleware.js";
@@ -39,6 +43,8 @@ async function startServer(): Promise<void> {
   app.use("/api/v1/users", userRoutes);
   app.use("/api/v1/sellers", sellerRoutes);
   app.use("/api/v1/categories", categoryRoutes);
+  app.use("/api/v1/listings", listingRoutes);
+  app.use("/api/v1/admin/listings", adminListingRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
