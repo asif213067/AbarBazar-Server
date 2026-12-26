@@ -13,6 +13,11 @@ import {
   listingRoutes,
 } from "./modules/listings/listing.routes.js";
 import {
+  adminOrderRoutes,
+  orderRoutes,
+  sellerOrderRoutes,
+} from "./modules/orders/order.routes.js";
+import {
   errorHandler,
   notFoundHandler,
 } from "./middlewares/error.middleware.js";
@@ -45,6 +50,9 @@ async function startServer(): Promise<void> {
   app.use("/api/v1/categories", categoryRoutes);
   app.use("/api/v1/listings", listingRoutes);
   app.use("/api/v1/admin/listings", adminListingRoutes);
+  app.use("/api/v1/orders", orderRoutes);
+  app.use("/api/v1/seller/orders", sellerOrderRoutes);
+  app.use("/api/v1/admin/orders", adminOrderRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
