@@ -28,6 +28,7 @@ import {
 } from "./modules/reviews/review.routes.js";
 import { analyticsRoutes } from "./modules/analytics/analytics.routes.js";
 import { mediaRoutes } from "./modules/media/media.routes.js";
+import { notificationRoutes } from "./modules/notifications/notification.routes.js";
 import {
   errorHandler,
   notFoundHandler,
@@ -89,6 +90,7 @@ async function startServer(): Promise<void> {
   app.use("/api/v1/admin/reviews", adminReviewRoutes);
   app.use("/api/v1/analytics", analyticsRoutes);
   app.use("/api/v1/media", mediaRoutes);
+  app.use("/api/v1/notifications", notificationRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

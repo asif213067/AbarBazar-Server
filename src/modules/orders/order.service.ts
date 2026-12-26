@@ -8,6 +8,7 @@ import {
   Listing,
   PUBLIC_AVAILABLE_STATUSES,
 } from "../listings/listing.model.js";
+import { createNotificationSafe } from "../notifications/notification.service.js";
 import { Order, type IOrder } from "./order.model.js";
 import type {
   CreateOrderInput,
@@ -177,6 +178,15 @@ export async function createOrder(
       cancelledBy: null,
     });
 
+    await createNotificationSafe({
+      userId: created.sellerId.toString(),
+      type: "order",
+      title: "New order received",
+      message: `A buyer placed an order for "${reservedListing.title}".`,
+      relatedId: created._id.toString(),
+      relatedType: "order",
+    });
+
     return toOrderDTO(created);
   } catch (error) {
     // Roll back the listing reservation if order creation fails.
@@ -329,6 +339,15 @@ export async function shipOrder(
     throw new AppError(409, "Order status could not be updated to shipped");
   }
 
+  await createNotificationSafe({
+    userId: updated.buyerId.toString(),
+    type: "order",
+    title: "Order shipped",
+    message: `Your order for "${updated.listingSnapshot.title}" has been shipped.`,
+    relatedId: updated._id.toString(),
+    relatedType: "order",
+  });
+
   return toOrderDTO(updated);
 }
 
@@ -376,6 +395,15 @@ export async function confirmOrderDelivery(
   if (!updated) {
     throw new AppError(409, "Order delivery could not be confirmed");
   }
+
+  await createNotificationSafe({
+    userId: updated.sellerId.toString(),
+    type: "order",
+    title: "Order delivered",
+    message: `The buyer confirmed delivery for "${updated.listingSnapshot.title}".`,
+    relatedId: updated._id.toString(),
+    relatedType: "order",
+  });
 
   return toOrderDTO(updated);
 }
@@ -441,6 +469,20 @@ export async function cancelOrder(
     { _id: existing.listingId, status: "sold" },
     { $set: { status: "approved" } }
   );
+
+  const notifyUserId =
+    requester.id === updated.buyerId.toString()
+      ? updated.sellerId.toString()
+      : updated.buyerId.toString();
+
+  await createNotificationSafe({
+    userId: notifyUserId,
+    type: "order",
+    title: "Order cancelled",
+    message: `The order for "${updated.listingSnapshot.title}" has been cancelled.`,
+    relatedId: updated._id.toString(),
+    relatedType: "order",
+  });
 
   return toOrderDTO(updated);
 }

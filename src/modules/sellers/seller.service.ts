@@ -10,6 +10,7 @@ import {
 import { getDb } from "../../config/db.js";
 import type { AuthenticatedUser } from "../../types/express.js";
 import { AppError } from "../../utils/AppError.js";
+import { createNotificationSafe } from "../notifications/notification.service.js";
 import {
   SellerApplication,
   type ISellerApplication,
@@ -299,6 +300,15 @@ export async function approveSellerApplication(
     }
   );
 
+  await createNotificationSafe({
+    userId: existing.userId.toString(),
+    type: "seller_application",
+    title: "Seller application approved",
+    message: `Congratulations! Your seller application for "${existing.businessName}" has been approved.`,
+    relatedId: updatedApp._id.toString(),
+    relatedType: "sellerApplication",
+  });
+
   return toApplicationDTO(updatedApp);
 }
 
@@ -356,6 +366,17 @@ export async function rejectSellerApplication(
         },
       }
     );
+
+  await createNotificationSafe({
+    userId: existing.userId.toString(),
+    type: "seller_application",
+    title: "Seller application rejected",
+    message: input.rejectionReason
+      ? `Your seller application for "${existing.businessName}" was rejected: ${input.rejectionReason}`
+      : `Your seller application for "${existing.businessName}" was rejected.`,
+    relatedId: updatedApp._id.toString(),
+    relatedType: "sellerApplication",
+  });
 
   return toApplicationDTO(updatedApp);
 }

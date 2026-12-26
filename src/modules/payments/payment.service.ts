@@ -3,6 +3,7 @@ import { Types } from "mongoose";
 import type { AuthenticatedUser } from "../../types/express.js";
 import { AppError } from "../../utils/AppError.js";
 import { Order } from "../orders/order.model.js";
+import { createNotificationSafe } from "../notifications/notification.service.js";
 import { Payment, type IPayment } from "./payment.model.js";
 import {
   createStripeCheckoutSession,
@@ -154,7 +155,7 @@ export async function markPaymentPaidAndConfirmOrder(params: {
     return { payment: toPaymentDTO(latest), alreadyProcessed: true };
   }
 
-  await Order.findOneAndUpdate(
+  const confirmedOrder = await Order.findOneAndUpdate(
     {
       _id: updatedPayment.orderId,
       status: "pending",
@@ -165,8 +166,31 @@ export async function markPaymentPaidAndConfirmOrder(params: {
         status: "confirmed",
         paymentStatus: "paid",
       },
-    }
-  );
+    },
+    { returnDocument: "after" }
+  ).lean();
+
+  // Only emit notifications on the first verified transition (never on duplicate callbacks).
+  if (confirmedOrder) {
+    await Promise.all([
+      createNotificationSafe({
+        userId: confirmedOrder.buyerId.toString(),
+        type: "payment",
+        title: "Payment successful",
+        message: `Your payment of ${updatedPayment.amount} ${updatedPayment.currency} for "${confirmedOrder.listingSnapshot.title}" was verified and your order is confirmed.`,
+        relatedId: confirmedOrder._id.toString(),
+        relatedType: "order",
+      }),
+      createNotificationSafe({
+        userId: confirmedOrder.sellerId.toString(),
+        type: "order",
+        title: "Order paid and confirmed",
+        message: `Payment received for "${confirmedOrder.listingSnapshot.title}". The order is ready to ship.`,
+        relatedId: confirmedOrder._id.toString(),
+        relatedType: "order",
+      }),
+    ]);
+  }
 
   return { payment: toPaymentDTO(updatedPayment), alreadyProcessed: false };
 }
@@ -212,6 +236,21 @@ export async function markPaymentFailedOrCancelled(params: {
     },
     { $set: { paymentStatus: "failed" } }
   );
+
+  await createNotificationSafe({
+    userId: updated.buyerId.toString(),
+    type: "payment",
+    title:
+      params.targetStatus === "cancelled"
+        ? "Payment cancelled"
+        : "Payment failed",
+    message:
+      params.targetStatus === "cancelled"
+        ? `Your payment attempt (${updated.transactionId}) was cancelled.`
+        : `Your payment attempt (${updated.transactionId}) could not be completed.`,
+    relatedId: updated.orderId.toString(),
+    relatedType: "order",
+  });
 
   return { payment: toPaymentDTO(updated), alreadyProcessed: false };
 }

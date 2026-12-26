@@ -4,6 +4,7 @@ import { getDb } from "../../config/db.js";
 import { USER_COLLECTION } from "../../constants/user.js";
 import { AppError } from "../../utils/AppError.js";
 import { Category } from "../categories/category.model.js";
+import { createNotificationSafe } from "../notifications/notification.service.js";
 import {
   Listing,
   PUBLIC_AVAILABLE_STATUSES,
@@ -535,6 +536,15 @@ export async function approveListing(
     throw new AppError(409, "Listing has already been moderated");
   }
 
+  await createNotificationSafe({
+    userId: updated.sellerId.toString(),
+    type: "listing_moderation",
+    title: "Listing approved",
+    message: `Your listing "${updated.title}" has been approved and is now live on AbarBazar.`,
+    relatedId: updated._id.toString(),
+    relatedType: "listing",
+  });
+
   return toListingDTO(updated);
 }
 
@@ -576,6 +586,17 @@ export async function rejectListing(
   if (!updated) {
     throw new AppError(409, "Listing has already been moderated");
   }
+
+  await createNotificationSafe({
+    userId: updated.sellerId.toString(),
+    type: "listing_moderation",
+    title: "Listing rejected",
+    message: input.rejectionReason
+      ? `Your listing "${updated.title}" was rejected: ${input.rejectionReason}`
+      : `Your listing "${updated.title}" was rejected. Please review and resubmit.`,
+    relatedId: updated._id.toString(),
+    relatedType: "listing",
+  });
 
   return toListingDTO(updated);
 }
