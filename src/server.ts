@@ -26,6 +26,7 @@ import {
   adminReviewRoutes,
   reviewRoutes,
 } from "./modules/reviews/review.routes.js";
+import { analyticsRoutes } from "./modules/analytics/analytics.routes.js";
 import {
   errorHandler,
   notFoundHandler,
@@ -85,6 +86,7 @@ async function startServer(): Promise<void> {
   app.use("/api/v1/wishlist", wishlistRoutes);
   app.use("/api/v1/reviews", reviewRoutes);
   app.use("/api/v1/admin/reviews", adminReviewRoutes);
+  app.use("/api/v1/analytics", analyticsRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
