@@ -18,6 +18,10 @@ import {
   sellerOrderRoutes,
 } from "./modules/orders/order.routes.js";
 import {
+  adminPaymentRoutes,
+  paymentRoutes,
+} from "./modules/payments/payment.routes.js";
+import {
   errorHandler,
   notFoundHandler,
 } from "./middlewares/error.middleware.js";
@@ -36,7 +40,14 @@ async function startServer(): Promise<void> {
 
   app.all("/api/auth/{*any}", toNodeHandler(auth));
 
+  // Stripe webhook requires the raw request body for HMAC signature verification.
+  app.use(
+    "/api/v1/payments/stripe/webhook",
+    express.raw({ type: "application/json" })
+  );
+
   app.use(express.json());
+  app.use(express.urlencoded({ extended: true }));
 
   app.get("/", (_req, res) => {
     res.json({
@@ -53,6 +64,8 @@ async function startServer(): Promise<void> {
   app.use("/api/v1/orders", orderRoutes);
   app.use("/api/v1/seller/orders", sellerOrderRoutes);
   app.use("/api/v1/admin/orders", adminOrderRoutes);
+  app.use("/api/v1/payments", paymentRoutes);
+  app.use("/api/v1/admin/payments", adminPaymentRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
