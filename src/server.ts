@@ -7,6 +7,7 @@ import { disconnectDatabase } from "./config/db.js";
 import { initAuth } from "./lib/auth.js";
 import { userRoutes } from "./modules/users/user.routes.js";
 import { sellerRoutes } from "./modules/sellers/seller.routes.js";
+import { categoryRoutes } from "./modules/categories/category.routes.js";
 import {
   errorHandler,
   notFoundHandler,
@@ -37,6 +38,7 @@ async function startServer(): Promise<void> {
 
   app.use("/api/v1/users", userRoutes);
   app.use("/api/v1/sellers", sellerRoutes);
+  app.use("/api/v1/categories", categoryRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
