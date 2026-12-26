@@ -23,6 +23,10 @@ import {
 } from "./modules/payments/payment.routes.js";
 import { wishlistRoutes } from "./modules/wishlist/wishlist.routes.js";
 import {
+  adminReviewRoutes,
+  reviewRoutes,
+} from "./modules/reviews/review.routes.js";
+import {
   errorHandler,
   notFoundHandler,
 } from "./middlewares/error.middleware.js";
@@ -79,6 +83,8 @@ async function startServer(): Promise<void> {
   app.use("/api/v1/payments", paymentRoutes);
   app.use("/api/v1/admin/payments", adminPaymentRoutes);
   app.use("/api/v1/wishlist", wishlistRoutes);
+  app.use("/api/v1/reviews", reviewRoutes);
+  app.use("/api/v1/admin/reviews", adminReviewRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
