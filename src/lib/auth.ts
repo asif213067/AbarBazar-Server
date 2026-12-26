@@ -1,22 +1,55 @@
 import { betterAuth } from "better-auth";
-import { MongoClient } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import { env } from "../config/env.js";
+import { connectDatabase, getDb, getMongoClient } from "../config/db.js";
 
-const client = new MongoClient(`${process.env.MONGODB_CLIENT}`);
-export const db = client.db(process.env.MONGODB_NAME);
+const isProduction = env.NODE_ENV === "production";
 
-export const auth = betterAuth({
-  database: mongodbAdapter(db, {
-    client,
-  }),
-  emailAndPassword: {
-    enabled: true,
-  },
-  baseURL: process.env.BETTER_AUTH_URL,
-  socialProviders: {
-    google: {
-      clientId: process.env.GOOGLE_CLIENT_ID as string,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+function createAuth() {
+  const client = getMongoClient();
+  const db = getDb();
+
+  return betterAuth({
+    database: mongodbAdapter(db, {
+      client,
+    }),
+    baseURL: env.BETTER_AUTH_URL,
+    secret: env.BETTER_AUTH_SECRET,
+    trustedOrigins: [env.CLIENT_URL],
+    emailAndPassword: {
+      enabled: true,
     },
-  },
-});
+    socialProviders: {
+      google: {
+        clientId: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET,
+      },
+    },
+    advanced: {
+      useSecureCookies: isProduction,
+      defaultCookieAttributes: {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: isProduction ? "none" : "lax",
+        path: "/",
+      },
+    },
+  });
+}
+
+export type Auth = ReturnType<typeof createAuth>;
+
+let authInstance: Auth | null = null;
+
+export function getAuth(): Auth {
+  if (!authInstance) {
+    authInstance = createAuth();
+  }
+
+  return authInstance;
+}
+
+export async function initAuth(): Promise<Auth> {
+  await connectDatabase();
+  return getAuth();
+}
