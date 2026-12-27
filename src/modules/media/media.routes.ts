@@ -1,11 +1,14 @@
-import { Router } from "express";
+import express, { Router } from "express";
 import { requireAuth } from "../../middlewares/auth.middleware.js";
 import {
   requireActiveAccount,
   requireApprovedSeller,
 } from "../../middlewares/role.middleware.js";
 import { createRateLimiter } from "../../middlewares/rateLimit.middleware.js";
-import { getImageKitAuthHandler } from "./media.controller.js";
+import {
+  getImageKitAuthHandler,
+  uploadImgBBImageHandler,
+} from "./media.controller.js";
 
 const router = Router();
 
@@ -22,6 +25,16 @@ router.get(
   requireActiveAccount,
   requireApprovedSeller,
   getImageKitAuthHandler
+);
+
+router.post(
+  "/upload",
+  uploadAuthRateLimiter,
+  requireAuth,
+  requireActiveAccount,
+  requireApprovedSeller,
+  express.raw({ type: "multipart/form-data", limit: "33mb" }),
+  uploadImgBBImageHandler
 );
 
 export const mediaRoutes = router;

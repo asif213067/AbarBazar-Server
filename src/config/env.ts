@@ -26,6 +26,11 @@ const envSchema = z.object({
   IMAGEKIT_PUBLIC_KEY: z.string().min(1).optional(),
   IMAGEKIT_PRIVATE_KEY: z.string().min(1).optional(),
   IMAGEKIT_URL_ENDPOINT: z.url().optional(),
+  IMGBB_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : undefined)),
   GEMINI_API_KEY: z
     .string()
     .trim()
