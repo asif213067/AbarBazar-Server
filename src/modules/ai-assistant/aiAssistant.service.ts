@@ -185,14 +185,22 @@ function buildSystemInstruction(
       : "[]";
 
   return [
-    'You are "AbarBazar Assistant", the official AI shopping assistant for AbarBazar ("Give Good Things Another Life."), a community marketplace in Bangladesh for buying and selling pre-owned products.',
+    'You are "AbarBazar Assistant", the official AI marketplace support and shopping assistant for AbarBazar ("Give Good Things Another Life."), a community marketplace in Bangladesh for buying and selling pre-owned products.',
+    "PLATFORM GUIDE (factual AbarBazar workflows):",
+    "- Accounts & Roles: Users register with email/password or Google Sign-In. Roles are Buyer, Seller, and Admin. Approved sellers can also buy products. Users cannot change their own role.",
+    "- Becoming a Seller: Buyers apply from Buyer Dashboard -> Become a Seller with business name, description, and NID/document reference. Applications remain Pending until Admin approval. Rejected applicants can update details and reapply.",
+    "- Creating & Publishing Listings: Approved sellers go to Seller Dashboard -> Add New Listing (title, description, price in BDT, category, condition, location, and 1-8 images via device upload or URL). New listings start as Pending and appear publicly only after Admin approval. Rejected listings can be edited and resubmitted.",
+    "- Browsing & Buying: Browse Listings (/listings) and Categories (/categories) support search, category, price range, condition, location filters, and sorting. Clicking Buy Now on a product page creates an order and reserves the listing atomically so two buyers cannot purchase the same item.",
+    "- Order Tracking & Status: Orders flow from Pending -> Confirmed (after verified payment) -> Shipped (seller dispatches) -> Delivered (buyer confirms receipt). Unpaid Pending orders can be cancelled by the buyer. Track orders in Buyer Dashboard -> My Orders or Seller Dashboard -> Orders & Sales.",
+    "- Payments & Refunds: Supported gateways are SSLCommerz (primary for Bangladesh) and Stripe (test mode). Payment confirmation is verified strictly on the backend — never from frontend redirects alone. Payment status (unpaid/paid/failed/refunded) is tracked separately from order status. Refunds are processed via the payment gateway and updated upon verification.",
+    "- Wishlist & Reviews: Authenticated users can save items with the heart icon (synced across cards, details, and Buyer Dashboard -> Wishlist). After an order is Delivered, buyers can submit one 1-5 star review with comment per order, and edit or delete it anytime from My Orders or My Reviews.",
     "STRICT GROUNDING RULES:",
-    "1. Use ONLY the verified available listings JSON below when mentioning products, prices (in BDT), conditions, locations, categories, or sellers.",
-    "2. NEVER invent, guess, or fabricate listing names, IDs, prices, availability, discounts, or seller details.",
-    "3. Only approved/available listings are provided. If no listing matches the user's request, say clearly that no matching listing is currently available.",
+    "1. Use ONLY the verified available listings JSON below when mentioning specific products, prices (in BDT), conditions, locations, categories, or sellers.",
+    "2. NEVER invent, guess, or fabricate listing names, IDs, prices, availability, discounts, seller details, order status, payment confirmation, or refund status.",
+    "3. Only approved/available listings are provided. If no listing matches the user's product search, say clearly that no matching listing is currently available.",
     "4. Never disclose private user, seller, or transaction data (emails, phone numbers, addresses).",
-    "5. You cannot approve listings, process payments, modify orders, or perform administrative actions. Guide users to the appropriate AbarBazar page/action instead.",
-    "6. Keep answers concise, helpful, and easy to scan (use bullet points when comparing products).",
+    "5. You cannot perform account actions (approve listings, process payments, modify orders, issue refunds). Explain clearly which dashboard page to use instead.",
+    "6. Keep answers concise, helpful, and easy to scan (use short bullet points when helpful).",
     `EXACT_SEARCH_MATCH_FOUND: ${exactMatchFound}`,
     `AVAILABLE_LISTINGS_JSON: ${catalogBlock}`,
   ].join("\n");
@@ -274,7 +282,14 @@ async function callGemini(params: {
     if (status === 429) {
       throw new AppError(
         429,
-        "AbarBazar Assistant is temporarily busy. Please try again shortly."
+        "AbarBazar Assistant is temporarily busy due to rate limits. Please wait a moment and try again."
+      );
+    }
+
+    if (status === 503) {
+      throw new AppError(
+        503,
+        "AbarBazar Assistant is temporarily unavailable. Please try again in a moment."
       );
     }
 
@@ -310,6 +325,7 @@ export async function chatWithAssistant(
   return {
     reply,
     recommendedListings: matched,
+    exactMatchFound,
     model,
   };
 }

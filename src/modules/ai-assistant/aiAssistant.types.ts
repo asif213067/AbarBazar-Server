@@ -27,5 +27,6 @@ export interface GroundedListingSummary {
 export interface AssistantChatResult {
   reply: string;
   recommendedListings: GroundedListingSummary[];
+  exactMatchFound: boolean;
   model: string;
 }
