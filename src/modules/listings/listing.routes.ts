@@ -17,6 +17,7 @@ import {
   getMyListings,
   getPublicListings,
   rejectListingHandler,
+  updateAdminListingHandler,
   updateListingHandler,
 } from "./listing.controller.js";
 import {
@@ -98,6 +99,15 @@ adminRouter.get(
   "/",
   validateRequest({ query: adminListingsQuerySchema }),
   getAdminListings
+);
+
+adminRouter.patch(
+  "/:id",
+  validateRequest({
+    params: listingIdParamsSchema,
+    body: updateListingSchema,
+  }),
+  updateAdminListingHandler
 );
 
 adminRouter.patch(

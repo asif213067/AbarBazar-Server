@@ -12,6 +12,7 @@ import {
   listSellerOwnListings,
   rejectListing,
   setListingFeatured,
+  updateListingByAdmin,
   updateSellerListing,
 } from "./listing.service.js";
 import {
@@ -155,6 +156,23 @@ export const getAdminListings: RequestHandler = async (req, res, next) => {
       result.listings,
       result.meta
     );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateAdminListingHandler: RequestHandler = async (
+  req,
+  res,
+  next
+) => {
+  try {
+    const listing = await updateListingByAdmin(
+      String(req.params.id),
+      req.body as UpdateListingInput
+    );
+
+    sendResponse(res, 200, "Listing updated successfully", listing);
   } catch (error) {
     next(error);
   }

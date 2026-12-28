@@ -258,16 +258,56 @@ export async function deleteCategory(categoryId: string): Promise<CategoryDTO> {
     throw new AppError(404, "Category not found");
   }
 
-  const referencingListingsCount = await getDb()
+  const statusCounts = await getDb()
     .collection(LISTINGS_COLLECTION)
-    .countDocuments({
-      categoryId: { $in: [new ObjectId(categoryId), categoryId] },
-    });
+    .aggregate<{ _id: string; count: number }>([
+      {
+        $match: {
+          categoryId: { $in: [new ObjectId(categoryId), categoryId] },
+        },
+      },
+      {
+        $group: {
+          _id: "$status",
+          count: { $sum: 1 },
+        },
+      },
+    ])
+    .toArray();
 
-  if (referencingListingsCount > 0) {
+  let pendingCount = 0;
+  let approvedOrActiveCount = 0;
+  let unknownBlockingCount = 0;
+
+  for (const row of statusCounts) {
+    if (row._id === "pending") {
+      pendingCount += row.count;
+    } else if (row._id === "approved" || row._id === "active") {
+      approvedOrActiveCount += row.count;
+    } else if (row._id !== "rejected" && row._id !== "sold") {
+      unknownBlockingCount += row.count;
+    }
+  }
+
+  const totalBlocking =
+    pendingCount + approvedOrActiveCount + unknownBlockingCount;
+
+  if (totalBlocking > 0) {
+    const parts: string[] = [];
+    if (pendingCount > 0) {
+      parts.push(`${pendingCount} pending`);
+    }
+    if (approvedOrActiveCount > 0) {
+      parts.push(`${approvedOrActiveCount} approved/active`);
+    }
+    if (unknownBlockingCount > 0) {
+      parts.push(`${unknownBlockingCount} other active`);
+    }
+
+    const noun = totalBlocking === 1 ? "listing" : "listings";
     throw new AppError(
       409,
-      "Cannot delete a category that is still used by existing listings"
+      `Cannot delete this category because it is still referenced by ${totalBlocking} ${noun} (${parts.join(", ")}). Only categories with no listings or only rejected/sold listings can be deleted. Deactivate it instead to hide it from the storefront.`
     );
   }
 

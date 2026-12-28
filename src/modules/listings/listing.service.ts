@@ -499,6 +499,60 @@ export async function listAdminListings(
   };
 }
 
+export async function updateListingByAdmin(
+  listingId: string,
+  input: UpdateListingInput
+): Promise<ListingDTO> {
+  if (!Types.ObjectId.isValid(listingId)) {
+    throw new AppError(400, "Invalid listing ID");
+  }
+
+  const existing = await Listing.findById(new Types.ObjectId(listingId)).lean();
+
+  if (!existing) {
+    throw new AppError(404, "Listing not found");
+  }
+
+  const updateFields: Record<string, unknown> = {};
+
+  if (input.title !== undefined) {
+    updateFields.title = input.title;
+  }
+  if (input.description !== undefined) {
+    updateFields.description = input.description;
+  }
+  if (input.images !== undefined) {
+    updateFields.images = input.images.map((img) => ({
+      url: img.url,
+      fileId: img.fileId ?? null,
+    }));
+  }
+  if (input.price !== undefined) {
+    updateFields.price = input.price;
+  }
+  if (input.condition !== undefined) {
+    updateFields.condition = input.condition;
+  }
+  if (input.location !== undefined) {
+    updateFields.location = input.location;
+  }
+  if (input.categoryId !== undefined) {
+    updateFields.categoryId = await ensureActiveCategoryExists(input.categoryId);
+  }
+
+  const updated = await Listing.findByIdAndUpdate(
+    existing._id,
+    { $set: updateFields },
+    { returnDocument: "after", runValidators: true }
+  ).lean();
+
+  if (!updated) {
+    throw new AppError(404, "Listing not found");
+  }
+
+  return toListingDTO(updated);
+}
+
 export async function approveListing(
   listingId: string,
   adminId: string
@@ -512,15 +566,19 @@ export async function approveListing(
     throw new AppError(404, "Listing not found");
   }
 
-  if (existing.status !== "pending") {
+  if (existing.status === "sold") {
+    throw new AppError(409, "Sold listings cannot be approved or reactivated");
+  }
+
+  if (existing.status !== "pending" && existing.status !== "rejected") {
     throw new AppError(
       409,
-      `Only pending listings can be approved (current status: ${existing.status})`
+      `Only pending or rejected listings can be approved (current status: ${existing.status})`
     );
   }
 
   const updated = await Listing.findOneAndUpdate(
-    { _id: existing._id, status: "pending" },
+    { _id: existing._id, status: { $in: ["pending", "rejected"] } },
     {
       $set: {
         status: "approved",
@@ -562,15 +620,26 @@ export async function rejectListing(
     throw new AppError(404, "Listing not found");
   }
 
-  if (existing.status !== "pending") {
+  if (existing.status === "sold") {
+    throw new AppError(409, "Sold listings cannot be rejected");
+  }
+
+  if (
+    existing.status !== "pending" &&
+    existing.status !== "approved" &&
+    existing.status !== "active"
+  ) {
     throw new AppError(
       409,
-      `Only pending listings can be rejected (current status: ${existing.status})`
+      `Only pending, approved, or active listings can be rejected (current status: ${existing.status})`
     );
   }
 
   const updated = await Listing.findOneAndUpdate(
-    { _id: existing._id, status: "pending" },
+    {
+      _id: existing._id,
+      status: { $in: ["pending", "approved", "active"] },
+    },
     {
       $set: {
         status: "rejected",
