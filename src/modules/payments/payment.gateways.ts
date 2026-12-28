@@ -185,7 +185,7 @@ export async function createStripeCheckoutSession(params: {
 
   const body = new URLSearchParams({
     mode: "payment",
-    "allowed_payment_method_types[0]": "card",
+    "allowed_payment_method_types[0]": "card" ,
     customer_email: params.customerEmail,
     success_url: `${clientBase}/payment/success?orderId=${encodeURIComponent(params.orderId)}&gateway=stripe`,
     cancel_url: `${clientBase}/payment/failed?orderId=${encodeURIComponent(params.orderId)}&gateway=stripe&reason=cancelled`,
