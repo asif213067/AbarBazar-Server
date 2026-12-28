@@ -1,4 +1,4 @@
-# AbarBazar — Backend Server
+# AbarBazar — Backend
 
 [![Node.js](https://img.shields.io/badge/Node.js-Backend-339933?style=flat&logo=node.js)](https://nodejs.org/)
 [![Express](https://img.shields.io/badge/Express-5-black?style=flat&logo=express)](https://expressjs.com/)
