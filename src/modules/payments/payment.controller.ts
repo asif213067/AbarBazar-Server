@@ -24,8 +24,15 @@ function buildOrderRedirectUrl(
   orderId?: string
 ): string {
   const clientBase = env.CLIENT_URL.replace(/\/$/, "");
-  const path = orderId ? `/orders/${encodeURIComponent(orderId)}` : "/orders";
-  return `${clientBase}${path}?payment=${status}`;
+  const query = new URLSearchParams({ gateway: "sslcommerz" });
+  if (orderId) {
+    query.set("orderId", orderId);
+  }
+  if (status === "success") {
+    return `${clientBase}/payment/success?${query.toString()}`;
+  }
+  query.set("reason", status);
+  return `${clientBase}/payment/failed?${query.toString()}`;
 }
 
 export const initiateSslCommerzHandler: RequestHandler = async (

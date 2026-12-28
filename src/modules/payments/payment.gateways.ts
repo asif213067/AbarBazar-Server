@@ -185,13 +185,16 @@ export async function createStripeCheckoutSession(params: {
 
   const body = new URLSearchParams({
     mode: "payment",
-    "payment_method_types[0]": "card",
+    "allowed_payment_method_types[0]": "card",
     customer_email: params.customerEmail,
-    success_url: `${clientBase}/orders/${params.orderId}?payment=processing`,
-    cancel_url: `${clientBase}/orders/${params.orderId}?payment=cancelled`,
+    success_url: `${clientBase}/payment/success?orderId=${encodeURIComponent(params.orderId)}&gateway=stripe`,
+    cancel_url: `${clientBase}/payment/failed?orderId=${encodeURIComponent(params.orderId)}&gateway=stripe&reason=cancelled`,
     "line_items[0][price_data][currency]": params.currency.toLowerCase(),
     "line_items[0][price_data][unit_amount]": String(unitAmount),
-    "line_items[0][price_data][product_data][name]": params.productName.slice(0, 100),
+    "line_items[0][price_data][product_data][name]": params.productName.slice(
+      0,
+      100,
+    ),
     "line_items[0][quantity]": "1",
     "metadata[transactionId]": params.transactionId,
     "metadata[orderId]": params.orderId,
