@@ -12,6 +12,10 @@ export interface PaymentDTO {
   status: PaymentRecordStatus;
   gatewaySessionId: string | null;
   gatewayTransactionId: string | null;
+  requiresManualReview: boolean;
+  manualReviewReason: string | null;
+  manualReviewRecordedAt: Date | null;
+  manualReviewNotifiedAt: Date | null;
   refundReason: string | null;
   verifiedAt: Date | null;
   refundedAt: Date | null;

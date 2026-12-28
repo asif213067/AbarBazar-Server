@@ -44,6 +44,15 @@ export interface SslCommerzInitResult {
   status: string;
 }
 
+/**
+ * SSLCommerz Limitation:
+ * SSLCommerz does not provide an API endpoint to invalidate or expire an
+ * already-issued hosted payment session. Our application TTL only marks the
+ * local payment attempt as stale/cancelled so the buyer can start a new
+ * attempt; if the buyer still completes payment on the old hosted session,
+ * our callback handler detects it via order/payment checks and flags it for
+ * manual review rather than fulfilling the order twice.
+ */
 export async function initiateSslCommerzSession(params: {
   transactionId: string;
   amount: number;
@@ -169,6 +178,7 @@ export async function verifySslCommerzTransaction(
 export interface StripeCheckoutSessionResult {
   sessionId: string;
   checkoutUrl: string;
+  expiresAt: Date;
 }
 
 export async function createStripeCheckoutSession(params: {
@@ -178,6 +188,7 @@ export async function createStripeCheckoutSession(params: {
   amount: number;
   currency: string;
   customerEmail: string;
+  expiresAt: Date;
 }): Promise<StripeCheckoutSessionResult> {
   const secretKey = requireStripeSecretKey();
   const clientBase = env.CLIENT_URL.replace(/\/$/, "");
@@ -185,8 +196,9 @@ export async function createStripeCheckoutSession(params: {
 
   const body = new URLSearchParams({
     mode: "payment",
-    "allowed_payment_method_types[0]": "card" ,
+    "allowed_payment_method_types[0]": "card",
     customer_email: params.customerEmail,
+    expires_at: String(Math.floor(params.expiresAt.getTime() / 1000)),
     success_url: `${clientBase}/payment/success?orderId=${encodeURIComponent(params.orderId)}&gateway=stripe`,
     cancel_url: `${clientBase}/payment/failed?orderId=${encodeURIComponent(params.orderId)}&gateway=stripe&reason=cancelled`,
     "line_items[0][price_data][currency]": params.currency.toLowerCase(),
@@ -215,7 +227,11 @@ export async function createStripeCheckoutSession(params: {
     throw new AppError(502, "Failed to create Stripe checkout session");
   }
 
-  const data = (await response.json()) as { id?: string; url?: string };
+  const data = (await response.json()) as {
+    id?: string;
+    url?: string;
+    expires_at?: number;
+  };
   if (!data.id || !data.url) {
     throw new AppError(502, "Stripe returned an incomplete checkout session");
   }
@@ -223,7 +239,63 @@ export async function createStripeCheckoutSession(params: {
   return {
     sessionId: data.id,
     checkoutUrl: data.url,
+    expiresAt:
+      typeof data.expires_at === "number"
+        ? new Date(data.expires_at * 1000)
+        : params.expiresAt,
   };
+}
+
+export type ExpireStripeCheckoutSessionResult =
+  | { status: "expired" }
+  | { status: "completed" };
+
+/**
+ * Expires an open Stripe Checkout Session before a stale local attempt is
+ * superseded. If Stripe reports the session is already complete, the caller
+ * must not replace it; the normal webhook flow still needs to settle it.
+ */
+export async function expireStripeCheckoutSession(
+  sessionId: string
+): Promise<ExpireStripeCheckoutSessionResult> {
+  const secretKey = requireStripeSecretKey();
+  const encodedSessionId = encodeURIComponent(sessionId);
+  const headers = { Authorization: `Bearer ${secretKey}` };
+
+  const expireResponse = await fetch(
+    `https://api.stripe.com/v1/checkout/sessions/${encodedSessionId}/expire`,
+    {
+      method: "POST",
+      headers,
+    }
+  );
+
+  if (expireResponse.ok) {
+    return { status: "expired" };
+  }
+
+  const sessionResponse = await fetch(
+    `https://api.stripe.com/v1/checkout/sessions/${encodedSessionId}`,
+    { headers }
+  );
+
+  if (sessionResponse.status === 404) {
+    return { status: "expired" };
+  }
+
+  if (!sessionResponse.ok) {
+    throw new AppError(502, "Failed to check Stripe checkout session status");
+  }
+
+  const data = (await sessionResponse.json()) as { status?: string };
+  if (data.status === "expired") {
+    return { status: "expired" };
+  }
+  if (data.status === "complete") {
+    return { status: "completed" };
+  }
+
+  throw new AppError(502, "Failed to expire Stripe checkout session");
 }
 
 export function verifyStripeWebhookSignature(

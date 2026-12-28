@@ -65,7 +65,14 @@ export const sslCommerzSuccessHandler: RequestHandler = async (req, res) => {
       (req.body ?? {}) as SslCommerzCallbackPayload
     );
 
-    res.redirect(303, buildOrderRedirectUrl("success", result.payment.orderId));
+    const redirectStatus =
+      result.outcome === "fulfilled" || result.outcome === "already_processed"
+        ? "success"
+        : "failed";
+    res.redirect(
+      303,
+      buildOrderRedirectUrl(redirectStatus, result.payment.orderId)
+    );
   } catch {
     res.redirect(303, buildOrderRedirectUrl("failed"));
   }

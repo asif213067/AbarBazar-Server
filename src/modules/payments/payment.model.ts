@@ -21,8 +21,15 @@ export interface IPayment {
   method: PaymentMethod;
   status: PaymentRecordStatus;
   gatewaySessionId: string | null;
+  gatewayRedirectUrl: string | null;
+  gatewaySessionExpiresAt: Date | null;
   gatewayTransactionId: string | null;
   gatewayResponse: Record<string, unknown> | null;
+  processingAt: Date | null;
+  requiresManualReview: boolean;
+  manualReviewReason: string | null;
+  manualReviewRecordedAt: Date | null;
+  manualReviewNotifiedAt: Date | null;
   refundReason: string | null;
   verifiedAt: Date | null;
   refundedAt: Date | null;
@@ -76,6 +83,15 @@ const paymentSchema = new Schema<IPayment>(
       trim: true,
       default: null,
     },
+    gatewayRedirectUrl: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    gatewaySessionExpiresAt: {
+      type: Date,
+      default: null,
+    },
     gatewayTransactionId: {
       type: String,
       trim: true,
@@ -83,6 +99,29 @@ const paymentSchema = new Schema<IPayment>(
     },
     gatewayResponse: {
       type: Schema.Types.Mixed,
+      default: null,
+    },
+    processingAt: {
+      type: Date,
+      default: null,
+    },
+    requiresManualReview: {
+      type: Boolean,
+      default: false,
+      required: true,
+    },
+    manualReviewReason: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+      default: null,
+    },
+    manualReviewRecordedAt: {
+      type: Date,
+      default: null,
+    },
+    manualReviewNotifiedAt: {
+      type: Date,
       default: null,
     },
     refundReason: {
@@ -107,6 +146,15 @@ const paymentSchema = new Schema<IPayment>(
   }
 );
 
+// At most one pending or paid payment attempt may exist for an order.
+paymentSchema.index(
+  { orderId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: { $in: ["pending", "paid"] } },
+    name: "unique_active_payment_per_order",
+  }
+);
 paymentSchema.index(
   { buyerId: 1, createdAt: -1 },
   { name: "payments_buyer_createdAt_idx" }
