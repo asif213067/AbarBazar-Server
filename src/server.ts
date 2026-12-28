@@ -21,6 +21,10 @@ import {
   adminPaymentRoutes,
   paymentRoutes,
 } from "./modules/payments/payment.routes.js";
+import {
+  adminRefundRoutes,
+  refundRoutes,
+} from "./modules/refunds/refund.routes.js";
 import { wishlistRoutes } from "./modules/wishlist/wishlist.routes.js";
 import {
   adminReviewRoutes,
@@ -86,6 +90,8 @@ async function startServer(): Promise<void> {
   app.use("/api/v1/admin/orders", adminOrderRoutes);
   app.use("/api/v1/payments", paymentRoutes);
   app.use("/api/v1/admin/payments", adminPaymentRoutes);
+  app.use("/api/v1/refunds", refundRoutes);
+  app.use("/api/v1/admin/refunds", adminRefundRoutes);
   app.use("/api/v1/wishlist", wishlistRoutes);
   app.use("/api/v1/reviews", reviewRoutes);
   app.use("/api/v1/admin/reviews", adminReviewRoutes);
