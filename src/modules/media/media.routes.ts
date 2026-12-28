@@ -2,6 +2,7 @@ import express, { Router } from "express";
 import { requireAuth } from "../../middlewares/auth.middleware.js";
 import {
   requireActiveAccount,
+  requireAdminOrApprovedSeller,
   requireApprovedSeller,
 } from "../../middlewares/role.middleware.js";
 import { createRateLimiter } from "../../middlewares/rateLimit.middleware.js";
@@ -32,7 +33,7 @@ router.post(
   uploadAuthRateLimiter,
   requireAuth,
   requireActiveAccount,
-  requireApprovedSeller,
+  requireAdminOrApprovedSeller,
   express.raw({ type: "multipart/form-data", limit: "33mb" }),
   uploadImgBBImageHandler
 );

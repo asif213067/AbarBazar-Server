@@ -59,3 +59,30 @@ export const requireApprovedSeller: RequestHandler = (req, _res, next) => {
 
   next();
 };
+
+export const requireAdminOrApprovedSeller: RequestHandler = (
+  req,
+  _res,
+  next
+) => {
+  if (!req.user) {
+    next(new AppError(401, "Authentication required"));
+    return;
+  }
+
+  const isAdmin = req.user.role === "admin";
+  const isApprovedSeller =
+    req.user.role === "seller" && req.user.sellerStatus === "approved";
+
+  if (!isAdmin && !isApprovedSeller) {
+    next(
+      new AppError(
+        403,
+        "Admin or approved seller access is required to perform this action"
+      )
+    );
+    return;
+  }
+
+  next();
+};
