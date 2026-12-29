@@ -50,6 +50,7 @@ export interface OrderDTO {
 export interface OrderWithPartiesDTO extends OrderDTO {
   buyer: OrderPartySummary | null;
   seller: OrderPartySummary | null;
+  paymentMethod?: string | null;
 }
 
 export interface CreateOrderInput {
@@ -57,11 +58,19 @@ export interface CreateOrderInput {
   shippingAddress: ShippingAddressInput;
 }
 
+export type OrderSortOption =
+  | "newest"
+  | "oldest"
+  | "amount_asc"
+  | "amount_desc";
+
 export interface ListOrdersQuery {
   page: number;
   limit: number;
   status?: OrderStatus | undefined;
   paymentStatus?: PaymentStatus | undefined;
+  search?: string | undefined;
+  sort?: OrderSortOption | undefined;
 }
 
 export interface PaginatedOrdersResult {

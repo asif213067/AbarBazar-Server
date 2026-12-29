@@ -42,6 +42,8 @@ export interface ListPaymentsQuery {
   limit: number;
   status?: PaymentRecordStatus | undefined;
   method?: PaymentMethod | undefined;
+  search?: string | undefined;
+  requiresManualReview?: boolean | undefined;
 }
 
 export interface RefundPaymentInput {

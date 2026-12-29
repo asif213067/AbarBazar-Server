@@ -1337,6 +1337,10 @@ export async function refundPaymentByAdmin(
   });
 }
 
+function escapePaymentRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 async function listPaymentsWithFilter(
   filter: Record<string, unknown>,
   query: ListPaymentsQuery
@@ -1346,6 +1350,23 @@ async function listPaymentsWithFilter(
   }
   if (query.method) {
     filter.method = query.method;
+  }
+  if (query.requiresManualReview !== undefined) {
+    filter.requiresManualReview = query.requiresManualReview;
+  }
+
+  const trimmedSearch = query.search?.trim();
+  if (trimmedSearch) {
+    const regex = new RegExp(escapePaymentRegex(trimmedSearch), "i");
+    const orConditions: Array<Record<string, unknown>> = [
+      { transactionId: regex },
+      { gatewayTransactionId: regex },
+    ];
+    if (Types.ObjectId.isValid(trimmedSearch)) {
+      const objectId = new Types.ObjectId(trimmedSearch);
+      orConditions.push({ _id: objectId }, { orderId: objectId });
+    }
+    filter.$or = orConditions;
   }
 
   const skip = (query.page - 1) * query.limit;

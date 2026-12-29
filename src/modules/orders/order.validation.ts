@@ -46,4 +46,8 @@ export const listOrdersQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(10),
   status: z.enum(ORDER_STATUSES).optional(),
   paymentStatus: z.enum(PAYMENT_STATUSES).optional(),
+  search: z.string().trim().max(100).optional(),
+  sort: z
+    .enum(["newest", "oldest", "amount_asc", "amount_desc"])
+    .optional(),
 });

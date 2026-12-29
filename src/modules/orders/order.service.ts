@@ -9,6 +9,7 @@ import {
   PUBLIC_AVAILABLE_STATUSES,
 } from "../listings/listing.model.js";
 import { createNotificationSafe } from "../notifications/notification.service.js";
+import { Payment } from "../payments/payment.model.js";
 import { Order, type IOrder } from "./order.model.js";
 import type {
   CreateOrderInput,
@@ -82,22 +83,40 @@ async function attachParties(
     ),
   ].map((id) => new ObjectId(id));
 
-  const userDocs = await getDb()
-    .collection(USER_COLLECTION)
-    .find(
-      { _id: { $in: userIds } },
-      { projection: { name: 1, businessName: 1 } }
+  const orderIds = docs.map((doc) => doc._id);
+  const [userDocs, paymentDocs] = await Promise.all([
+    getDb()
+      .collection(USER_COLLECTION)
+      .find(
+        { _id: { $in: userIds } },
+        { projection: { name: 1, businessName: 1 } }
+      )
+      .toArray(),
+    Payment.find(
+      { orderId: { $in: orderIds } },
+      { orderId: 1, method: 1, createdAt: 1 }
     )
-    .toArray();
+      .sort({ createdAt: -1 })
+      .lean(),
+  ]);
 
   const userMap = new Map<string, OrderPartySummary>(
     userDocs.map((doc) => [String(doc._id), toPartySummary(doc)])
   );
 
+  const paymentMethodMap = new Map<string, string>();
+  for (const payment of paymentDocs) {
+    const key = payment.orderId.toString();
+    if (!paymentMethodMap.has(key)) {
+      paymentMethodMap.set(key, payment.method);
+    }
+  }
+
   return docs.map((doc) => ({
     ...toOrderDTO(doc),
     buyer: userMap.get(doc.buyerId.toString()) ?? null,
     seller: userMap.get(doc.sellerId.toString()) ?? null,
+    paymentMethod: paymentMethodMap.get(doc._id.toString()) ?? null,
   }));
 }
 
@@ -224,6 +243,24 @@ export async function createOrder(
   }
 }
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function getOrderSort(sort: ListOrdersQuery["sort"]): Record<string, 1 | -1> {
+  switch (sort) {
+    case "oldest":
+      return { createdAt: 1 };
+    case "amount_asc":
+      return { amount: 1, createdAt: -1 };
+    case "amount_desc":
+      return { amount: -1, createdAt: -1 };
+    case "newest":
+    default:
+      return { createdAt: -1 };
+  }
+}
+
 async function listOrdersWithFilter(
   filter: Record<string, unknown>,
   query: ListOrdersQuery
@@ -236,11 +273,24 @@ async function listOrdersWithFilter(
     filter.paymentStatus = query.paymentStatus;
   }
 
+  const trimmedSearch = query.search?.trim();
+  if (trimmedSearch) {
+    const regex = new RegExp(escapeRegex(trimmedSearch), "i");
+    const orConditions: Array<Record<string, unknown>> = [
+      { "listingSnapshot.title": regex },
+      { "shippingAddress.fullName": regex },
+    ];
+    if (Types.ObjectId.isValid(trimmedSearch)) {
+      orConditions.push({ _id: new Types.ObjectId(trimmedSearch) });
+    }
+    filter.$or = orConditions;
+  }
+
   const skip = (query.page - 1) * query.limit;
 
   const [docs, total] = await Promise.all([
     Order.find(filter)
-      .sort({ createdAt: -1 })
+      .sort(getOrderSort(query.sort))
       .skip(skip)
       .limit(query.limit)
       .lean(),
