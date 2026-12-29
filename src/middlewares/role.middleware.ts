@@ -86,3 +86,36 @@ export const requireAdminOrApprovedSeller: RequestHandler = (
 
   next();
 };
+
+export const requireCanPurchase: RequestHandler = (req, _res, next) => {
+  if (!req.user) {
+    next(new AppError(401, "Authentication required"));
+    return;
+  }
+
+  if (req.user.role === "admin") {
+    next(
+      new AppError(
+        403,
+        "Administrators cannot purchase listings or initiate checkout"
+      )
+    );
+    return;
+  }
+
+  const isBuyer = req.user.role === "user";
+  const isApprovedSeller =
+    req.user.role === "seller" && req.user.sellerStatus === "approved";
+
+  if (!isBuyer && !isApprovedSeller) {
+    next(
+      new AppError(
+        403,
+        "Only buyers and approved sellers can purchase listings"
+      )
+    );
+    return;
+  }
+
+  next();
+};

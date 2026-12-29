@@ -105,6 +105,24 @@ export async function createOrder(
   buyer: AuthenticatedUser,
   input: CreateOrderInput
 ): Promise<OrderDTO> {
+  if (buyer.role === "admin") {
+    throw new AppError(
+      403,
+      "Administrators cannot purchase listings or initiate checkout"
+    );
+  }
+
+  const isEligibleBuyer =
+    buyer.role === "user" ||
+    (buyer.role === "seller" && buyer.sellerStatus === "approved");
+
+  if (!isEligibleBuyer) {
+    throw new AppError(
+      403,
+      "Only buyers and approved sellers can purchase listings"
+    );
+  }
+
   if (!Types.ObjectId.isValid(input.listingId)) {
     throw new AppError(400, "Invalid listing ID");
   }

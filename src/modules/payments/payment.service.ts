@@ -275,7 +275,25 @@ function manualReviewResult(
   };
 }
 
-async function getPayableOrderForBuyer(orderId: string, buyerId: string) {
+async function getPayableOrderForBuyer(buyer: AuthenticatedUser, orderId: string) {
+  if (buyer.role === "admin") {
+    throw new AppError(
+      403,
+      "Administrators cannot purchase listings or initiate checkout"
+    );
+  }
+
+  const isEligibleBuyer =
+    buyer.role === "user" ||
+    (buyer.role === "seller" && buyer.sellerStatus === "approved");
+
+  if (!isEligibleBuyer) {
+    throw new AppError(
+      403,
+      "Only buyers and approved sellers can purchase listings"
+    );
+  }
+
   if (!Types.ObjectId.isValid(orderId)) {
     throw new AppError(400, "Invalid order ID");
   }
@@ -285,7 +303,7 @@ async function getPayableOrderForBuyer(orderId: string, buyerId: string) {
     throw new AppError(404, "Order not found");
   }
 
-  if (order.buyerId.toString() !== buyerId) {
+  if (order.buyerId.toString() !== buyer.id) {
     throw new AppError(403, "You can only pay for your own orders");
   }
 
@@ -728,7 +746,7 @@ async function reserveOrReuseActivePayment(params: {
   | { kind: "reserved"; payment: PaymentDoc; order: OrderDoc }
 > {
   const { buyer, orderId, method } = params;
-  const order = (await getPayableOrderForBuyer(orderId, buyer.id)) as OrderDoc;
+  const order = (await getPayableOrderForBuyer(buyer, orderId)) as OrderDoc;
 
   for (let attempt = 0; attempt < MAX_PAYMENT_ATTEMPT_LOOPS; attempt += 1) {
     const active = (await Payment.findOne({

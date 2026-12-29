@@ -4,6 +4,7 @@ import {
   requireActiveAccount,
   requireAdmin,
   requireApprovedSeller,
+  requireCanPurchase,
 } from "../../middlewares/role.middleware.js";
 import { validateRequest } from "../../middlewares/validation.middleware.js";
 import {
@@ -28,6 +29,7 @@ router.post(
   "/",
   requireAuth,
   requireActiveAccount,
+  requireCanPurchase,
   validateRequest({ body: createOrderSchema }),
   createOrderHandler
 );

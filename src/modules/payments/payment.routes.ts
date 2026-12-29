@@ -3,6 +3,7 @@ import { requireAuth } from "../../middlewares/auth.middleware.js";
 import {
   requireActiveAccount,
   requireAdmin,
+  requireCanPurchase,
 } from "../../middlewares/role.middleware.js";
 import { validateRequest } from "../../middlewares/validation.middleware.js";
 import { createRateLimiter } from "../../middlewares/rateLimit.middleware.js";
@@ -38,6 +39,7 @@ router.post(
   paymentInitRateLimiter,
   requireAuth,
   requireActiveAccount,
+  requireCanPurchase,
   validateRequest({ body: initiatePaymentSchema }),
   initiateSslCommerzHandler
 );
@@ -52,6 +54,7 @@ router.post(
   paymentInitRateLimiter,
   requireAuth,
   requireActiveAccount,
+  requireCanPurchase,
   validateRequest({ body: initiatePaymentSchema }),
   initiateStripeCheckoutHandler
 );
