@@ -14,6 +14,7 @@ import type {
   AdminListingsAnalytics,
   AdminOverviewAnalytics,
   AdminSellersAnalytics,
+  BuyerOverviewAnalytics,
   MonthlyOrderPoint,
   MonthlyRevenuePoint,
   PopularCategoryStat,
@@ -698,5 +699,98 @@ export async function getSellerOverviewAnalytics(
       })),
     },
     reviews: reviewSummary,
+  };
+}
+
+export async function getBuyerOverviewAnalytics(
+  buyerId: string
+): Promise<BuyerOverviewAnalytics> {
+  const buyerObjectId = new Types.ObjectId(buyerId);
+
+  const [orderFacet, reviewCount] = await Promise.all([
+    Order.aggregate<{
+      totals: Array<{
+        total: number;
+        paidOrders: number;
+        totalPaid: number;
+        totalRefunded: number;
+      }>;
+      byStatus: Array<{ _id: string | null; count: number }>;
+    }>([
+      { $match: { buyerId: buyerObjectId } },
+      {
+        $facet: {
+          totals: [
+            {
+              $group: {
+                _id: null,
+                total: { $sum: 1 },
+                paidOrders: {
+                  $sum: {
+                    $cond: [{ $eq: ["$paymentStatus", "paid"] }, 1, 0],
+                  },
+                },
+                totalPaid: {
+                  $sum: {
+                    $cond: [
+                      { $eq: ["$paymentStatus", "paid"] },
+                      "$amount",
+                      0,
+                    ],
+                  },
+                },
+                totalRefunded: {
+                  $sum: {
+                    $cond: [
+                      { $eq: ["$paymentStatus", "refunded"] },
+                      "$amount",
+                      0,
+                    ],
+                  },
+                },
+              },
+            },
+            { $project: { _id: 0 } },
+          ],
+          byStatus: [
+            {
+              $group: {
+                _id: "$status",
+                count: { $sum: 1 },
+              },
+            },
+          ],
+        },
+      },
+    ]),
+    Review.countDocuments({ buyerId: buyerObjectId }),
+  ]);
+
+  const totals = orderFacet[0]?.totals[0] ?? {
+    total: 0,
+    paidOrders: 0,
+    totalPaid: 0,
+    totalRefunded: 0,
+  };
+  const byStatus = toStatusMap(orderFacet[0]?.byStatus ?? [], ORDER_STATUSES);
+
+  return {
+    orders: {
+      total: totals.total,
+      active:
+        (byStatus.pending ?? 0) +
+        (byStatus.confirmed ?? 0) +
+        (byStatus.shipped ?? 0),
+      delivered: byStatus.delivered ?? 0,
+      byStatus,
+    },
+    spending: {
+      totalPaid: Number(totals.totalPaid.toFixed(2)),
+      paidOrders: totals.paidOrders,
+      totalRefunded: Number(totals.totalRefunded.toFixed(2)),
+    },
+    reviews: {
+      total: reviewCount,
+    },
   };
 }

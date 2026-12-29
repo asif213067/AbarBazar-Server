@@ -7,6 +7,7 @@ import {
   getAdminOverviewAnalytics,
   getAdminRevenueTrends,
   getAdminSellersAnalytics,
+  getBuyerOverviewAnalytics,
   getPopularCategoriesAnalytics,
   getSellerOverviewAnalytics,
 } from "./analytics.service.js";
@@ -105,6 +106,23 @@ export const getSellerOverviewHandler: RequestHandler = async (
     const { months } = trendRangeQuerySchema.parse(req.query);
     const data = await getSellerOverviewAnalytics(req.user.id, months);
     sendResponse(res, 200, "Seller overview analytics retrieved", data);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getBuyerOverviewHandler: RequestHandler = async (
+  req,
+  res,
+  next
+) => {
+  try {
+    if (!req.user) {
+      throw new AppError(401, "Authentication required");
+    }
+
+    const data = await getBuyerOverviewAnalytics(req.user.id);
+    sendResponse(res, 200, "Buyer overview analytics retrieved", data);
   } catch (error) {
     next(error);
   }

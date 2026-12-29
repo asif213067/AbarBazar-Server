@@ -13,6 +13,7 @@ import {
   getAdminOverviewHandler,
   getAdminRevenueHandler,
   getAdminSellersHandler,
+  getBuyerOverviewHandler,
   getSellerOverviewHandler,
 } from "./analytics.controller.js";
 import {
@@ -81,5 +82,7 @@ router.get(
   validateRequest({ query: trendRangeQuerySchema }),
   getSellerOverviewHandler
 );
+
+router.get("/buyer/overview", requireAuth, getBuyerOverviewHandler);
 
 export const analyticsRoutes = router;

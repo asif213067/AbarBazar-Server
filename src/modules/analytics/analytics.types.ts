@@ -111,6 +111,23 @@ export interface SellerOverviewAnalytics {
   };
 }
 
+export interface BuyerOverviewAnalytics {
+  orders: {
+    total: number;
+    active: number;
+    delivered: number;
+    byStatus: Record<string, number>;
+  };
+  spending: {
+    totalPaid: number;
+    paidOrders: number;
+    totalRefunded: number;
+  };
+  reviews: {
+    total: number;
+  };
+}
+
 export interface TrendRangeQuery {
   months: number;
 }
