@@ -1,10 +1,27 @@
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { jwt } from "better-auth/plugins";
 import { env } from "../config/env.js";
 import { connectDatabase, getDb, getMongoClient } from "../config/db.js";
 
 const isProduction = env.NODE_ENV === "production";
+
+export function validatePasswordPolicy(password: unknown): string | null {
+  if (typeof password !== "string" || password.length === 0) {
+    return "Password is required";
+  }
+  if (password.length < 6) {
+    return "Password must be at least 6 characters";
+  }
+  if (!/[A-Z]/.test(password)) {
+    return "Password must include at least one uppercase letter";
+  }
+  if (!/[a-z]/.test(password)) {
+    return "Password must include at least one lowercase letter";
+  }
+  return null;
+}
 
 function createAuth() {
   const client = getMongoClient();
@@ -19,6 +36,41 @@ function createAuth() {
     trustedOrigins: [env.CLIENT_URL],
     emailAndPassword: {
       enabled: true,
+      minPasswordLength: 6,
+    },
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/sign-up/email") {
+          const body =
+            ctx.body && typeof ctx.body === "object"
+              ? (ctx.body as Record<string, unknown>)
+              : undefined;
+          const passwordError = validatePasswordPolicy(body?.password);
+          if (passwordError) {
+            throw new APIError("BAD_REQUEST", { message: passwordError });
+          }
+
+          if (body) {
+            delete body.role;
+            delete body.sellerStatus;
+            delete body.isBanned;
+          }
+        }
+
+        if (
+          ctx.path === "/change-password" ||
+          ctx.path === "/reset-password"
+        ) {
+          const body =
+            ctx.body && typeof ctx.body === "object"
+              ? (ctx.body as Record<string, unknown>)
+              : undefined;
+          const passwordError = validatePasswordPolicy(body?.newPassword);
+          if (passwordError) {
+            throw new APIError("BAD_REQUEST", { message: passwordError });
+          }
+        }
+      }),
     },
     user: {
       additionalFields: {
