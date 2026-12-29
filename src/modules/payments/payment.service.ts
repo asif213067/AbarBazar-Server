@@ -748,6 +748,21 @@ async function reserveOrReuseActivePayment(params: {
   const { buyer, orderId, method } = params;
   const order = (await getPayableOrderForBuyer(buyer, orderId)) as OrderDoc;
 
+  // Never allow automatic retry when any attempt on this order is flagged for manual review.
+  const manualReviewPayment = await Payment.findOne({
+    orderId: order._id,
+    requiresManualReview: true,
+  })
+    .select({ _id: 1 })
+    .lean();
+
+  if (manualReviewPayment) {
+    throw new AppError(
+      409,
+      "A previous payment attempt requires manual review and cannot be retried automatically"
+    );
+  }
+
   for (let attempt = 0; attempt < MAX_PAYMENT_ATTEMPT_LOOPS; attempt += 1) {
     const active = (await Payment.findOne({
       orderId: order._id,
