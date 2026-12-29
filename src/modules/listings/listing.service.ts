@@ -22,10 +22,12 @@ import type {
   PaginatedListingsResult,
   PublicListingsQuery,
   RejectListingInput,
+  RemoveListingInput,
   UpdateListingInput,
 } from "./listing.types.js";
 
 const ORDERS_COLLECTION = "orders";
+const ACTIVE_ORDER_STATUSES_LIST = ["pending", "confirmed", "shipped"] as const;
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -63,6 +65,11 @@ function toListingDTO(doc: IListing & { _id: Types.ObjectId }): ListingDTO {
     rejectionReason: doc.rejectionReason ?? null,
     reviewedBy: doc.reviewedBy ? doc.reviewedBy.toString() : null,
     reviewedAt: doc.reviewedAt ?? null,
+    removalReason: doc.removalReason ?? null,
+    removedBy: doc.removedBy ? doc.removedBy.toString() : null,
+    removedAt: doc.removedAt ?? null,
+    restoredBy: doc.restoredBy ? doc.restoredBy.toString() : null,
+    restoredAt: doc.restoredAt ?? null,
     isFeatured: doc.isFeatured,
     views: doc.views,
     createdAt: doc.createdAt,
@@ -353,6 +360,13 @@ export async function updateSellerListing(
     throw new AppError(409, "Sold listings cannot be edited");
   }
 
+  if (existing.status === "removed") {
+    throw new AppError(
+      409,
+      "Removed listings cannot be edited. Please contact support."
+    );
+  }
+
   const updateFields: Record<string, unknown> = {};
 
   if (input.title !== undefined) {
@@ -422,6 +436,10 @@ export async function deleteSellerListing(
 
   if (existing.status === "sold") {
     throw new AppError(409, "Sold listings cannot be deleted");
+  }
+
+  if (existing.status === "removed") {
+    throw new AppError(409, "Removed listings cannot be deleted");
   }
 
   const orderCount = await getDb()
@@ -663,6 +681,140 @@ export async function rejectListing(
     message: input.rejectionReason
       ? `Your listing "${updated.title}" was rejected: ${input.rejectionReason}`
       : `Your listing "${updated.title}" was rejected. Please review and resubmit.`,
+    relatedId: updated._id.toString(),
+    relatedType: "listing",
+  });
+
+  return toListingDTO(updated);
+}
+
+export async function removeListingByAdmin(
+  listingId: string,
+  adminId: string,
+  input: RemoveListingInput
+): Promise<ListingDTO> {
+  if (!Types.ObjectId.isValid(listingId)) {
+    throw new AppError(400, "Invalid listing ID");
+  }
+
+  const existing = await Listing.findById(new Types.ObjectId(listingId)).lean();
+  if (!existing) {
+    throw new AppError(404, "Listing not found");
+  }
+
+  if (existing.status === "removed") {
+    throw new AppError(409, "Listing has already been removed");
+  }
+
+  if (existing.status === "sold") {
+    throw new AppError(409, "Sold listings cannot be removed");
+  }
+
+  if (existing.status !== "approved" && existing.status !== "active") {
+    throw new AppError(
+      409,
+      `Only published (approved or active) listings can be removed (current status: ${existing.status})`
+    );
+  }
+
+  const activeOrderCount = await getDb()
+    .collection(ORDERS_COLLECTION)
+    .countDocuments({
+      listingId: { $in: [new ObjectId(listingId), listingId] },
+      status: { $in: ACTIVE_ORDER_STATUSES_LIST },
+    });
+
+  if (activeOrderCount > 0) {
+    throw new AppError(
+      409,
+      `Cannot remove this listing while it has ${activeOrderCount} active ${activeOrderCount === 1 ? "order" : "orders"}. Resolve active orders first.`
+    );
+  }
+
+  const updated = await Listing.findOneAndUpdate(
+    { _id: existing._id, status: { $in: ["approved", "active"] } },
+    {
+      $set: {
+        status: "removed",
+        removalReason: input.removalReason,
+        removedBy: new Types.ObjectId(adminId),
+        removedAt: new Date(),
+        isFeatured: false,
+      },
+    },
+    { returnDocument: "after" }
+  ).lean();
+
+  if (!updated) {
+    throw new AppError(
+      409,
+      "Listing could not be removed because its status has changed"
+    );
+  }
+
+  await createNotificationSafe({
+    userId: updated.sellerId.toString(),
+    type: "listing_moderation",
+    title: "Listing removed by admin",
+    message: `Your listing "${updated.title}" was removed from AbarBazar: ${input.removalReason}`,
+    relatedId: updated._id.toString(),
+    relatedType: "listing",
+  });
+
+  return toListingDTO(updated);
+}
+
+export async function restoreListingByAdmin(
+  listingId: string,
+  adminId: string
+): Promise<ListingDTO> {
+  if (!Types.ObjectId.isValid(listingId)) {
+    throw new AppError(400, "Invalid listing ID");
+  }
+
+  const existing = await Listing.findById(new Types.ObjectId(listingId)).lean();
+  if (!existing) {
+    throw new AppError(404, "Listing not found");
+  }
+
+  if (existing.status === "sold") {
+    throw new AppError(409, "Sold listings cannot be restored");
+  }
+
+  if (existing.status !== "removed") {
+    throw new AppError(
+      409,
+      `Only removed listings can be restored (current status: ${existing.status})`
+    );
+  }
+
+  // Restore to pending so it requires explicit admin approval before going live.
+  // Original removalReason, removedBy, and removedAt are preserved for history.
+  const updated = await Listing.findOneAndUpdate(
+    { _id: existing._id, status: "removed" },
+    {
+      $set: {
+        status: "pending",
+        isFeatured: false,
+        restoredBy: new Types.ObjectId(adminId),
+        restoredAt: new Date(),
+      },
+    },
+    { returnDocument: "after" }
+  ).lean();
+
+  if (!updated) {
+    throw new AppError(
+      409,
+      "Listing could not be restored because its status has changed"
+    );
+  }
+
+  await createNotificationSafe({
+    userId: updated.sellerId.toString(),
+    type: "listing_moderation",
+    title: "Listing restored for review",
+    message: `Your listing "${updated.title}" has been restored and is awaiting admin approval before returning to the marketplace.`,
     relatedId: updated._id.toString(),
     relatedType: "listing",
   });

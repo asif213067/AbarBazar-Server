@@ -41,6 +41,11 @@ export interface ListingDTO {
   rejectionReason: string | null;
   reviewedBy: string | null;
   reviewedAt: Date | null;
+  removalReason: string | null;
+  removedBy: string | null;
+  removedAt: Date | null;
+  restoredBy: string | null;
+  restoredAt: Date | null;
   isFeatured: boolean;
   views: number;
   createdAt: Date;
@@ -108,6 +113,10 @@ export interface AdminListingsQuery {
 
 export interface RejectListingInput {
   rejectionReason?: string | undefined;
+}
+
+export interface RemoveListingInput {
+  removalReason: string;
 }
 
 export interface FeatureListingInput {

@@ -14,6 +14,7 @@ export const LISTING_STATUSES = [
   "rejected",
   "active",
   "sold",
+  "removed",
 ] as const;
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
 
@@ -40,6 +41,11 @@ export interface IListing {
   rejectionReason: string | null;
   reviewedBy: Types.ObjectId | null;
   reviewedAt: Date | null;
+  removalReason: string | null;
+  removedBy: Types.ObjectId | null;
+  removedAt: Date | null;
+  restoredBy: Types.ObjectId | null;
+  restoredAt: Date | null;
   isFeatured: boolean;
   views: number;
   createdAt: Date;
@@ -133,6 +139,28 @@ const listingSchema = new Schema<IListing>(
       default: null,
     },
     reviewedAt: {
+      type: Date,
+      default: null,
+    },
+    removalReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: null,
+    },
+    removedBy: {
+      type: Schema.Types.ObjectId,
+      default: null,
+    },
+    removedAt: {
+      type: Date,
+      default: null,
+    },
+    restoredBy: {
+      type: Schema.Types.ObjectId,
+      default: null,
+    },
+    restoredAt: {
       type: Date,
       default: null,
     },

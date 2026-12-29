@@ -153,6 +153,16 @@ export const rejectListingBodySchema = z
   .strict()
   .optional();
 
+export const removeListingBodySchema = z
+  .object({
+    removalReason: z
+      .string()
+      .trim()
+      .min(5, "Removal reason must be at least 5 characters")
+      .max(500, "Removal reason must be at most 500 characters"),
+  })
+  .strict();
+
 export const featureListingBodySchema = z
   .object({
     isFeatured: z.boolean(),

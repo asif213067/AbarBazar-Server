@@ -11,6 +11,8 @@ import {
   listPublicListings,
   listSellerOwnListings,
   rejectListing,
+  removeListingByAdmin,
+  restoreListingByAdmin,
   setListingFeatured,
   updateListingByAdmin,
   updateSellerListing,
@@ -25,6 +27,7 @@ import type {
   CreateListingInput,
   FeatureListingInput,
   RejectListingInput,
+  RemoveListingInput,
   UpdateListingInput,
 } from "./listing.types.js";
 
@@ -206,6 +209,46 @@ export const rejectListingHandler: RequestHandler = async (req, res, next) => {
     );
 
     sendResponse(res, 200, "Listing rejected successfully", listing);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const removeListingHandler: RequestHandler = async (req, res, next) => {
+  try {
+    if (!req.user) {
+      throw new AppError(401, "Authentication required");
+    }
+
+    const listing = await removeListingByAdmin(
+      String(req.params.id),
+      req.user.id,
+      req.body as RemoveListingInput
+    );
+
+    sendResponse(res, 200, "Listing removed successfully", listing);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const restoreListingHandler: RequestHandler = async (req, res, next) => {
+  try {
+    if (!req.user) {
+      throw new AppError(401, "Authentication required");
+    }
+
+    const listing = await restoreListingByAdmin(
+      String(req.params.id),
+      req.user.id
+    );
+
+    sendResponse(
+      res,
+      200,
+      "Listing restored and placed in pending review",
+      listing
+    );
   } catch (error) {
     next(error);
   }

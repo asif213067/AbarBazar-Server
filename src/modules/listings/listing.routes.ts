@@ -17,6 +17,8 @@ import {
   getMyListings,
   getPublicListings,
   rejectListingHandler,
+  removeListingHandler,
+  restoreListingHandler,
   updateAdminListingHandler,
   updateListingHandler,
 } from "./listing.controller.js";
@@ -29,6 +31,7 @@ import {
   myListingsQuerySchema,
   publicListingsQuerySchema,
   rejectListingBodySchema,
+  removeListingBodySchema,
   updateListingSchema,
 } from "./listing.validation.js";
 
@@ -123,6 +126,21 @@ adminRouter.patch(
     body: rejectListingBodySchema,
   }),
   rejectListingHandler
+);
+
+adminRouter.patch(
+  "/:id/remove",
+  validateRequest({
+    params: listingIdParamsSchema,
+    body: removeListingBodySchema,
+  }),
+  removeListingHandler
+);
+
+adminRouter.patch(
+  "/:id/restore",
+  validateRequest({ params: listingIdParamsSchema }),
+  restoreListingHandler
 );
 
 adminRouter.patch(
